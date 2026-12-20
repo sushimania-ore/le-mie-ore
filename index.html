@@ -33,6 +33,11 @@
 .welcome{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
 .wcard{width:100%;max-width:420px;text-align:center}
 .wcard input{width:100%;min-height:52px;font-size:20px;text-align:center;border:2px solid var(--ink);border-radius:12px;background:var(--panel);color:var(--ink);padding:0 10px}
+.tcard{width:100%;max-width:640px;background:var(--panel);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tsw{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;font-size:14px;text-align:left;cursor:pointer}
+.tsw[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.tsw i{flex:none;width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;max-width:92vw;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 .wrap{max-width:640px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
@@ -164,6 +169,13 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}
     <button class="btn primary" id="wGo" style="width:100%;margin-top:6px">Inizia ✓</button>
   </div>
 </div>
+<div class="welcome" id="temaBox" hidden style="z-index:45;background:rgba(0,0,0,.45);align-items:flex-end">
+  <div class="tcard" role="dialog" aria-label="Scegli i colori">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><h2 style="margin:0;font-size:20px">🎨 Scegli i colori</h2><button class="btn" id="temaClose">Chiudi</button></div>
+    <div class="tgrid" id="temaGrid"></div>
+    <p class="muted" style="margin:8px 0 0;font-size:13px">I colori valgono solo su questo telefono. Puoi cambiarli quando vuoi.</p>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="wrap">
   <header>
@@ -173,6 +185,7 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}
   <div class="tabs" role="tablist">
     <button class="btn tab" role="tab" id="t-cal" aria-selected="true">Calendario</button>
     <button class="btn tab" role="tab" id="t-ora" aria-selected="false">Orario</button>
+    <button class="btn" id="temaBtn" aria-label="Scegli i colori" title="Colori" style="flex:none;padding:0 10px">🎨</button>
   </div>
   <div class="nav" style="justify-content:space-between;margin-bottom:10px">
     <button class="btn" id="prev" aria-label="Mese precedente">‹</button>
@@ -503,6 +516,7 @@ function checkBackupAge() {
 
 // ---- disegno ----
 function render() {
+  applyTema();
   const nome = docs.impostazioni && docs.impostazioni.nome;
   $('who').textContent = nome || 'Tocca un giorno per inserire le ore';
   $('monthLbl').textContent = `${MESI[M - 1]} ${Y}`;
@@ -932,6 +946,50 @@ function xDrawRecv() {
   $('xRecvCancel').onclick = () => { box.hidden = true; xIn = null; };
   $('xRecvGo').onclick = xApply;
 }
+// ---- colori a scelta (salvati in impostazioni.tema, solo su questo telefono) ----
+const TEMI = [
+  { id: '', nome: 'Classico' },
+  { id: 'blu', nome: 'Blu oceano', bg: '#e6eef8', acc: '#1d4ed8' },
+  { id: 'verde', nome: 'Verde salvia', bg: '#e7f1ea', acc: '#2f7d55' },
+  { id: 'salmone', nome: 'Salmone sushi', bg: '#fbeee8', acc: '#e0562b' },
+  { id: 'viola', nome: 'Viola', bg: '#efebf8', acc: '#6d28d9' },
+  { id: 'turchese', nome: 'Turchese mare', bg: '#e3f4f2', acc: '#0f766e' },
+  { id: 'rosso', nome: 'Rosso Giappone', bg: '#f6e9e6', acc: '#b91c1c', grad: 'linear-gradient(135deg,#b91c1c,#7f1d1d)' },
+  { id: 'notte', nome: 'Blu notte', bg: '#e8ebf1', acc: '#1e293b', grad: 'linear-gradient(135deg,#1e293b,#334155)' },
+  { id: 'sole', nome: 'Sole', bg: '#fdf5e1', acc: '#c2410c' },
+  { id: 'rosa', nome: 'Rosa', bg: '#fbedf3', acc: '#be185d' },
+  { id: 'tramonto', nome: 'Tramonto', bg: '#f1effa', acc: '#4f46e5', grad: 'linear-gradient(135deg,#4f46e5,#db2777)' },
+];
+function temaCss(t) {
+  if (!t || !t.acc) return '';
+  const a = t.acc, txt = `light-dark(${a},color-mix(in srgb,${a} 45%,#fff))`;
+  let c = `:root{--bg:light-dark(${t.bg},#171513);--rip:light-dark(color-mix(in srgb,${a} 10%,#fff),#2a2622);--line:light-dark(color-mix(in srgb,${a} 18%,#ddd),#3a3530)}
+.tab[aria-selected=true],.btn.primary,#bakTop[aria-pressed="true"]{background:${a};color:#fff;border-color:${a}}
+.bar #barFill{background:${txt}}.cell.today{box-shadow:0 0 0 2px ${txt}}h1,.month,#tot{color:${txt}}
+.sum{border-color:light-dark(color-mix(in srgb,${a} 30%,#fff),#3a3530)}`;
+  if (t.grad) c += `header{background:${t.grad};margin:calc(-14px - env(safe-area-inset-top)) calc(-1 * max(4vw,14px)) 10px;padding:calc(16px + env(safe-area-inset-top)) max(4vw,14px) 12px;border-radius:0 0 18px 18px}
+header h1,header .who{color:#fff!important}header .btn{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.4)}header #bakTop[aria-pressed="true"]{background:#fff;color:${a}}`;
+  return c;
+}
+function applyTema() {
+  const id = (docs.impostazioni && docs.impostazioni.tema) || '';
+  const t = TEMI.find((x) => x.id === id) || TEMI[0];
+  let el = document.getElementById('temaCss');
+  if (!el) { el = document.createElement('style'); el.id = 'temaCss'; document.head.appendChild(el); }
+  const css = temaCss(t); if (el.textContent !== css) el.textContent = css;
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = !t.acc ? '#e7e4df' : t.grad ? t.acc : t.bg;
+}
+function drawTemi() {
+  const cur = (docs.impostazioni && docs.impostazioni.tema) || '';
+  $('temaGrid').innerHTML = TEMI.map((t) => `<button class="tsw" data-t="${t.id}" aria-pressed="${t.id === cur}"><i style="background:${t.grad || t.acc || 'var(--ink)'}"></i>${esc(t.nome)}</button>`).join('');
+  for (const b of $('temaGrid').querySelectorAll('.tsw')) b.onclick = () => {
+    const body = clone(docs.impostazioni || {}); body.tema = b.dataset.t; put('impostazioni', body); drawTemi();
+  };
+}
+$('temaBtn').onclick = () => { drawTemi(); $('temaBox').hidden = false; };
+$('temaClose').onclick = () => { $('temaBox').hidden = true; };
+$('temaBox').addEventListener('click', (e) => { if (e.target === $('temaBox')) $('temaBox').hidden = true; });
+
 let toastTimer = null;
 function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 5000); }
 function goCalendar(key) {   // 'YYYY-MM' del mese da mostrare
