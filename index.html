@@ -316,13 +316,13 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}
       <div class="cols" id="cols">
         <div class="col" id="col1">
           <div class="nm2"><span id="w1Lbl">Ore lavorate</span></div>
-          <input id="wT1" class="tin" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Ore lavorate (es. 6.20)">
+          <input id="wT1" class="tin" type="text" placeholder="es. 6.20" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Ore lavorate (es. 6.20)">
           <div class="row"><button class="btn sm" data-step="-5">−5m</button><button class="btn sm" data-step="5">+5m</button></div>
           <div class="row"><button class="btn sm" id="asSched">Da orario</button><button class="btn sm warn" id="clr1">Svuota</button></div>
         </div>
         <div class="col b2" id="w2" hidden>
           <div class="nm2"><span id="w2Lbl">Contratto 2</span></div>
-          <input id="wT2" class="tin" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Ore secondo contratto (es. 6.20)">
+          <input id="wT2" class="tin" type="text" placeholder="es. 6.20" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Ore secondo contratto (es. 6.20)">
           <div class="row"><button class="btn sm" data-step2="-5">−5m</button><button class="btn sm" data-step2="5">+5m</button></div>
           <div class="row"><button class="btn sm" id="asSched2">Da orario</button><button class="btn sm warn" id="clr2">Svuota</button></div>
         </div>
@@ -642,7 +642,7 @@ function openDay(d) {
   const c = monthCalc(Y, M).days[d - 1];
   sel = d;
   edit = c.rec ? clone(c.rec) : { s: c.s || (c.sched ? 'P' : 'RI'), m: 0, m2: 0, p: 0, n: '' };
-  if (!c.rec && edit.s === 'P') { edit.m = c.sched1; edit.m2 = c.sched2; }
+  // giorno nuovo: caselle vuote (le ore NON si mettono più in automatico; c'è «Come da orario»)
   due = !!orario2Info(Y, M).orario;
   $('dTitle').textContent = `${GIORNI[c.dow][0].toUpperCase() + GIORNI[c.dow].slice(1)} ${d} ${MESI[M - 1].toLowerCase()}`;
   const N = nomi();
@@ -656,16 +656,20 @@ function openDay(d) {
   hmFix();
   drawEdit();
   $('sheet').classList.add('open'); $('shade').classList.add('on');
-  $('dSave').focus();
+  // cursore già nella casella di Sushimania (o nella prima, se nessun contratto si chiama così)
+  const work = edit.s === 'P' || edit.s === 'PE';
+  const tgt = due && /sushi/i.test(N.c2) && !/sushi/i.test(N.c1) ? 'wT2' : 'wT1';
+  if (work) setTimeout(() => { if (sel === d) { $(tgt).focus(); $(tgt).select(); } }, 80);
+  else $('dSave').focus();
 }
 function drawEdit() {
   $('chips').innerHTML = STATI.map(([k, l]) => `<button class="chip" data-s="${k}" aria-pressed="${edit.s === k}">${l}</button>`).join('');
   const work = edit.s === 'P' || edit.s === 'PE';
   $('workBox').hidden = !work; $('permBox').hidden = edit.s !== 'PE';
   $('vPerm').textContent = fmt(edit.p || 0);
-  if (document.activeElement !== $('wT1')) $('wT1').value = fmtT(edit.m);
+  if (document.activeElement !== $('wT1')) $('wT1').value = fmtE(edit.m);
   $('w2').hidden = !due;
-  if (due && document.activeElement !== $('wT2')) $('wT2').value = fmtT(edit.m2);
+  if (due && document.activeElement !== $('wT2')) $('wT2').value = fmtE(edit.m2);
   $('vTot').textContent = due ? `Totale del giorno: ${fmt((edit.m || 0) + (edit.m2 || 0))}` : `Totale: ${fmt(edit.m || 0)}`;
 }
 function closeDay() { $('sheet').classList.remove('open'); $('shade').classList.remove('on'); sel = null; }
@@ -701,7 +705,7 @@ $('bakBack').onclick = () => showView('cal');
 $('todoBtn').onclick = () => { const d = +$('todoBtn').dataset.d; if (d) openDay(d); };
 $('cal').onclick = (e) => { const b = e.target.closest('.cell'); if (b) openDay(+b.dataset.d); };
 $('chips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; edit.s = b.dataset.s; dirty = true;
-  if ((edit.s === 'P') && !edit.m && !edit.m2) { const x = monthCalc(Y, M).days[sel - 1]; edit.m = x.sched1; edit.m2 = x.sched2; } hmFix(); drawEdit(); };
+  hmFix(); drawEdit(); };
 $('workBox').onclick = (e) => {
   const b = e.target.closest('[data-step]'); if (b) { edit.m = Math.max(0, Math.min(1440, (edit.m || 0) + +b.dataset.step)); dirty = true; drawEdit(); }
   const b2 = e.target.closest('[data-step2]'); if (b2) { edit.m2 = Math.max(0, Math.min(1440, (edit.m2 || 0) + +b2.dataset.step2)); dirty = true; drawEdit(); }
@@ -723,7 +727,8 @@ function readHM(hEl, mEl) {
 let dirty = false;
 // Una sola casella per contratto: 6.20 = 6h20, 6 = 6h, 6.5 = 6h50
 const hmIn = () => { edit.m = readHM($('wT1'), NOMIN); if (due) edit.m2 = readHM($('wT2'), NOMIN); dirty = true; drawEdit(); };
-const hmFix = () => { $('wT1').value = fmtT(edit.m); $('wT2').value = fmtT(edit.m2); };
+const fmtE = (min) => (min ? fmtT(min) : '');   // 0 ore = casella vuota
+const hmFix = () => { $('wT1').value = fmtE(edit.m); $('wT2').value = fmtE(edit.m2); };
 ['wT1', 'wT2'].forEach((id) => { $(id).oninput = hmIn; $(id).onchange = hmFix; $(id).onfocus = () => $(id).select(); });
 const confirmDay = () => { hmIn(); saveDay(); dirty = false; closeDay(); };   // Invio: salva, chiude, torna al calendario
 $('dSave').onclick = confirmDay;
