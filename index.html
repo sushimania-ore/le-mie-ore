@@ -510,8 +510,7 @@ function render() {
   if (c.due) {
     const line = (k, nm, x, o) => { const df = x.lav + x.giu - x.contr;
       return `<div><span><span class="tag ${k}"></span>${esc(nm)} <span class="muted">(${fmt(sumWeek(o))}/sett.)</span></span><b>${fmt(x.lav + x.giu)} su ${fmt(x.contr)} <span class="${df > 0 ? 'pos' : df < 0 ? 'neg' : ''}">${fmt(df, true)}</span></b></div>`; };
-    cb.innerHTML = line('c1', N.c1, c.c1, o1) + line('c2', N.c2, c.c2, o2) +
-      `<div class="muted"><span>Somma dei due contratti</span><b class="${diffClass(tot - c.contr)}">${fmt(tot - c.contr, true)}</b></div>`;
+    cb.innerHTML = line('c1', N.c1, c.c1, o1) + line('c2', N.c2, c.c2, o2);
   }
   $('barFill').style.width = (c.contr ? Math.min(100, (tot / c.contr) * 100) : 0) + '%';
   $('kLav').textContent = fmt(c.lav);
