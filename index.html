@@ -674,6 +674,8 @@ function drawEdit() {
 }
 function closeDay() { $('sheet').classList.remove('open'); $('shade').classList.remove('on'); sel = null; }
 function saveDay() {
+  // «Presente» senza nessuna ora scritta: non si salva niente (niente più giorni a 0h per errore)
+  if (edit.s === 'P' && !(edit.m > 0) && !(edit.m2 > 0)) { toast('Nessuna ora scritta: il giorno non è stato salvato.'); return false; }
   const id = mid(Y, M), body = clone(docs[id]);
   body.giorni = body.giorni || {};
   const rec = { s: edit.s };
