@@ -120,6 +120,7 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}
 @media(prefers-reduced-motion:reduce){.sheet{transition:none}}
 .dots{display:flex;gap:2px}.dots i{font-style:normal;font-size:10px;font-weight:800;line-height:1;padding:2px 3px;border-radius:4px}
 .c1{background:#f5c400;color:#3a2e00}.c2{background:#2563eb;color:#fff}
+.media{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;align-items:baseline}.media b{font-size:15px}
 .ctr{margin-top:6px;font-size:13px;display:grid;gap:2px}
 .ctr div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;align-items:baseline}
 .ctr b{white-space:nowrap;margin-left:auto}
@@ -203,6 +204,7 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}
       <div>Differenza<strong id="kDiff">0h</strong></div>
     </div>
     <div class="ctr" id="ctrBox" hidden></div>
+    <div class="media" id="mediaBox"></div>
     <button class="todoBtn" id="todoBtn" type="button" hidden></button>
   </section>
 
@@ -435,6 +437,36 @@ function primoGiorno() {
   return best;
 }
 
+// Media settimanale delle ore LAVORATE (senza ferie/malattia/permessi/festività) nelle settimane
+// complete (lun-dom, domenica già passata) del mese. Le settimane a cavallo del mese e i giorni
+// giustificati sono riportati a settimana intera in proporzione all'orario del contratto.
+function mediaSettimanale(y, m, c) {
+  const o1 = orarioInfo(y, m).orario, o2 = orario2Info(y, m).orario, w1 = sumWeek(o1), w2 = sumWeek(o2);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), n = daysIn(y, m);
+  const sett = [];
+  let d = 1;
+  while (d <= n) {
+    const dt = new Date(y, m - 1, d), toSun = (7 - dt.getDay()) % 7, last = Math.min(n, d + toSun);
+    const domenica = new Date(y, m - 1, d + toSun);
+    if (domenica < today) {
+      const w = { l1: 0, l2: 0, s1: 0, s2: 0, rec: false };
+      for (let g = d; g <= last; g++) {
+        const x = c.days[g - 1]; if (x.rec) w.rec = true;
+        w.l1 += x.lav1; w.l2 += x.lav2;
+        if (!['FE', 'MA', 'FS'].includes(x.s)) { w.s1 += x.sched1; w.s2 += x.sched2; }
+      }
+      const norm = (l, sc, wk) => sc > 0 && wk > 0 ? l * wk / sc : l;
+      const v1 = norm(w.l1, w.s1, w1), v2 = c.due ? norm(w.l2, w.s2, w2) : 0;
+      // settimane non compilate o tutte di ferie/malattia: non contano
+      if (w.rec && (w.l1 + w.l2 > 0 || w.s1 + w.s2 > 0)) sett.push({ v1, v2 });
+    }
+    d = last + 1;
+  }
+  if (!sett.length) return null;
+  const k = sett.length, a1 = Math.round(sett.reduce((a, x) => a + x.v1, 0) / k), a2 = Math.round(sett.reduce((a, x) => a + x.v2, 0) / k);
+  return { n: k, tot: a1 + a2, c1: a1, c2: a2 };
+}
+
 function monthCalc(y, m) {
   const { orario } = orarioInfo(y, m), orario2 = orario2Info(y, m).orario, fest = festivita(y);
   const out = { contr: 0, lav: 0, giu: 0, todo: 0, days: [], due: !!orario2, c1: { contr: 0, lav: 0, giu: 0 }, c2: { contr: 0, lav: 0, giu: 0 } };
@@ -536,6 +568,10 @@ function render() {
   // mese finito senza raggiungere le ore del contratto: la parte mancante diventa rossa
   const oggi = new Date(), finito = Y < oggi.getFullYear() || (Y === oggi.getFullYear() && M < oggi.getMonth() + 1);
   $('barFill').parentElement.classList.toggle('manca', finito && c.contr > 0 && tot < c.contr);
+  const med = mediaSettimanale(Y, M, c), mb = $('mediaBox');
+  if (!med) mb.innerHTML = `<span>📈 Media a settimana</span><span class="muted">dopo la prima settimana completa</span>`;
+  else mb.innerHTML = `<span>📈 Media a settimana <span class="muted">(${med.n} ${med.n === 1 ? 'settimana completa' : 'settimane complete'})</span></span><b>${fmt(med.tot)}</b>` +
+    (c.due ? `<span class="muted" style="flex-basis:100%;text-align:right">${esc(N.c1)} ${fmt(med.c1)} · ${esc(N.c2)} ${fmt(med.c2)}</span>` : '');
   $('barFill').style.width = (oltre ? (c.contr / tot) * 100 : (c.contr ? Math.min(100, (tot / c.contr) * 100) : 0)) + '%';
   $('barOver').style.width = (oltre ? ((tot - c.contr) / tot) * 100 : 0) + '%';
   $('kLav').textContent = fmt(c.lav);
