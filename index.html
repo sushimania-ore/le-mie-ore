@@ -438,8 +438,8 @@ function primoGiorno() {
 }
 
 // Media settimanale delle ore LAVORATE (senza ferie/malattia/permessi/festività) nelle settimane
-// complete (lun-dom, domenica già passata) del mese. Le settimane a cavallo del mese e i giorni
-// giustificati sono riportati a settimana intera in proporzione all'orario del contratto.
+// complete (lun-dom tutte dentro il mese, domenica già passata). I giorni giustificati
+// sono riportati a settimana intera in proporzione all'orario del contratto.
 function mediaSettimanale(y, m, c) {
   const o1 = orarioInfo(y, m).orario, o2 = orario2Info(y, m).orario, w1 = sumWeek(o1), w2 = sumWeek(o2);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), n = daysIn(y, m);
@@ -448,7 +448,8 @@ function mediaSettimanale(y, m, c) {
   while (d <= n) {
     const dt = new Date(y, m - 1, d), toSun = (7 - dt.getDay()) % 7, last = Math.min(n, d + toSun);
     const domenica = new Date(y, m - 1, d + toSun);
-    if (domenica < today) {
+    // solo settimane intere dentro il mese (da lunedì a domenica) e già finite
+    if (dt.getDay() === 1 && last === d + 6 && domenica < today) {
       const w = { l1: 0, l2: 0, s1: 0, s2: 0, rec: false };
       for (let g = d; g <= last; g++) {
         const x = c.days[g - 1]; if (x.rec) w.rec = true;
@@ -569,9 +570,11 @@ function render() {
   const oggi = new Date(), finito = Y < oggi.getFullYear() || (Y === oggi.getFullYear() && M < oggi.getMonth() + 1);
   $('barFill').parentElement.classList.toggle('manca', finito && c.contr > 0 && tot < c.contr);
   const med = mediaSettimanale(Y, M, c), mb = $('mediaBox');
-  if (!med) mb.innerHTML = `<span>📈 Media a settimana</span><span class="muted">dopo la prima settimana completa</span>`;
-  else mb.innerHTML = `<span>📈 Media a settimana <span class="muted">(${med.n} ${med.n === 1 ? 'settimana completa' : 'settimane complete'})</span></span><b>${fmt(med.tot)}</b>` +
-    (c.due ? `<span class="muted" style="flex-basis:100%;text-align:right">${esc(N.c1)} ${fmt(med.c1)} · ${esc(N.c2)} ${fmt(med.c2)}</span>` : '');
+  // mese già concluso e media sopra l'orario settimanale del contratto: si mostrano le ore in più
+  const oggiM = new Date(), conclusoM = Y < oggiM.getFullYear() || (Y === oggiM.getFullYear() && M < oggiM.getMonth() + 1);
+  const settContr = sumWeek(o1) + (c.due ? sumWeek(o2) : 0), extra = med && conclusoM ? med.tot - settContr : 0;
+  mb.innerHTML = !med ? `<span>📈 Media sett.</span><span class="muted">—</span>`
+    : `<span>📈 Media sett. <span class="muted">(${med.n})</span></span><b>${fmt(med.tot)}${extra > 0 ? ` <span class="pos">${fmt(extra, true)}</span>` : ''}</b>`;
   $('barFill').style.width = (oltre ? (c.contr / tot) * 100 : (c.contr ? Math.min(100, (tot / c.contr) * 100) : 0)) + '%';
   $('barOver').style.width = (oltre ? ((tot - c.contr) / tot) * 100 : 0) + '%';
   $('kLav').textContent = fmt(c.lav);
