@@ -55,6 +55,8 @@ button,input,select{font:inherit;color:inherit}
 .bar i{display:block;height:100%;background:var(--ink);border-radius:4px;flex:none}
 .bar i.over{background:light-dark(#22c55e,#4ade80);border-radius:0 4px 4px 0;box-shadow:inset 2px 0 0 var(--panel)}
 .bar.oltre #barFill{border-radius:4px 0 0 4px}
+.bar.manca{background:light-dark(#ef4444,#f87171)}
+.bar.manca #barFill{border-radius:4px 0 0 4px;box-shadow:2px 0 0 var(--panel)}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px}
 .kpis div{color:var(--muted)}.kpis strong{display:block;color:var(--ink);font-size:16px;white-space:nowrap}
 .pos{color:var(--ok)!important}.neg{color:var(--brick)!important}
@@ -517,6 +519,9 @@ function render() {
   // oltre il contratto: nero = ore del contratto, verde = ore in più (scala sul totale)
   const oltre = c.contr > 0 && tot > c.contr;
   $('barFill').parentElement.classList.toggle('oltre', oltre);
+  // mese finito senza raggiungere le ore del contratto: la parte mancante diventa rossa
+  const oggi = new Date(), finito = Y < oggi.getFullYear() || (Y === oggi.getFullYear() && M < oggi.getMonth() + 1);
+  $('barFill').parentElement.classList.toggle('manca', finito && c.contr > 0 && tot < c.contr);
   $('barFill').style.width = (oltre ? (c.contr / tot) * 100 : (c.contr ? Math.min(100, (tot / c.contr) * 100) : 0)) + '%';
   $('barOver').style.width = (oltre ? ((tot - c.contr) / tot) * 100 : 0) + '%';
   $('kLav').textContent = fmt(c.lav);
