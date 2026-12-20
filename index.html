@@ -437,31 +437,22 @@ function primoGiorno() {
   return best;
 }
 
-// Media settimanale delle ore LAVORATE (senza ferie/malattia/permessi/festività) nelle settimane
-// complete (lun-dom tutte dentro il mese, domenica già passata). I giorni giustificati
-// sono riportati a settimana intera in proporzione all'orario del contratto.
+// Media settimanale delle ore LAVORATE: contano solo le settimane da lunedì a sabato tutte dentro il mese,
+// già finite (sabato passato), compilate e senza ferie, malattia o festività. Nessun riporto: ore vere.
 function mediaSettimanale(y, m, c) {
-  const o1 = orarioInfo(y, m).orario, o2 = orario2Info(y, m).orario, w1 = sumWeek(o1), w2 = sumWeek(o2);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), n = daysIn(y, m);
   const sett = [];
-  let d = 1;
-  while (d <= n) {
-    const dt = new Date(y, m - 1, d), toSun = (7 - dt.getDay()) % 7, last = Math.min(n, d + toSun);
-    const domenica = new Date(y, m - 1, d + toSun);
-    // solo settimane intere dentro il mese (da lunedì a domenica) e già finite
-    if (dt.getDay() === 1 && last === d + 6 && domenica < today) {
-      const w = { l1: 0, l2: 0, s1: 0, s2: 0, rec: false };
-      for (let g = d; g <= last; g++) {
-        const x = c.days[g - 1]; if (x.rec) w.rec = true;
-        w.l1 += x.lav1; w.l2 += x.lav2;
-        if (!['FE', 'MA', 'FS'].includes(x.s)) { w.s1 += x.sched1; w.s2 += x.sched2; }
-      }
-      const norm = (l, sc, wk) => sc > 0 && wk > 0 ? l * wk / sc : l;
-      const v1 = norm(w.l1, w.s1, w1), v2 = c.due ? norm(w.l2, w.s2, w2) : 0;
-      // settimane non compilate o tutte di ferie/malattia: non contano
-      if (w.rec && (w.l1 + w.l2 > 0 || w.s1 + w.s2 > 0)) sett.push({ v1, v2 });
+  for (let d = 1; d + 5 <= n; d++) {
+    if (new Date(y, m - 1, d).getDay() !== 1) continue;
+    if (!(new Date(y, m - 1, d + 5) < today)) continue;
+    let l1 = 0, l2 = 0, rec = false, giust = false;
+    for (let g = d; g <= d + 5; g++) {
+      const x = c.days[g - 1];
+      if (x.rec) rec = true;
+      if (['FE', 'MA', 'FS'].includes(x.s)) giust = true;
+      l1 += x.lav1; l2 += x.lav2;
     }
-    d = last + 1;
+    if (rec && !giust) sett.push({ v1: l1, v2: c.due ? l2 : 0 });
   }
   if (!sett.length) return null;
   const k = sett.length, a1 = Math.round(sett.reduce((a, x) => a + x.v1, 0) / k), a2 = Math.round(sett.reduce((a, x) => a + x.v2, 0) / k);
