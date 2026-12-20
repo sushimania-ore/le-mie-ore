@@ -51,8 +51,10 @@ button,input,select{font:inherit;color:inherit}
 .big b{font-size:clamp(28px,8vw,36px);line-height:1;letter-spacing:-.02em}
 .big span{font-size:14px}
 .big span{color:var(--muted)}
-.bar{height:6px;border-radius:3px;background:var(--rip);margin:6px 0;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--ink);border-radius:4px}
+.bar{height:6px;border-radius:3px;background:var(--rip);margin:6px 0;overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:4px;flex:none}
+.bar i.over{background:var(--ok);border-radius:0 4px 4px 0;box-shadow:inset 2px 0 0 var(--panel)}
+.bar.oltre #barFill{border-radius:4px 0 0 4px}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px}
 .kpis div{color:var(--muted)}.kpis strong{display:block;color:var(--ink);font-size:16px;white-space:nowrap}
 .pos{color:var(--ok)!important}.neg{color:var(--brick)!important}
@@ -179,7 +181,7 @@ label.chk{display:flex;align-items:center;gap:8px;min-height:44px}
 
   <section class="sum" aria-label="Riepilogo del mese">
     <div class="big"><b id="tot">0h</b><span id="totOf"></span></div>
-    <div class="bar"><i id="barFill" style="width:0"></i></div>
+    <div class="bar"><i id="barFill" style="width:0"></i><i id="barOver" class="over" style="width:0"></i></div>
     <div class="kpis">
       <div>Lavorate<strong id="kLav">0h</strong></div>
       <div title="Ferie, malattia, permessi e festività">Giustificate<strong id="kGiu">0h</strong></div>
@@ -512,7 +514,11 @@ function render() {
       return `<div><span><span class="tag ${k}"></span>${esc(nm)} <span class="muted">(${fmt(sumWeek(o))}/sett.)</span></span><b>${fmt(x.lav + x.giu)} su ${fmt(x.contr)} <span class="${df > 0 ? 'pos' : df < 0 ? 'neg' : ''}">${fmt(df, true)}</span></b></div>`; };
     cb.innerHTML = line('c1', N.c1, c.c1, o1) + line('c2', N.c2, c.c2, o2);
   }
-  $('barFill').style.width = (c.contr ? Math.min(100, (tot / c.contr) * 100) : 0) + '%';
+  // oltre il contratto: nero = ore del contratto, verde = ore in più (scala sul totale)
+  const oltre = c.contr > 0 && tot > c.contr;
+  $('barFill').parentElement.classList.toggle('oltre', oltre);
+  $('barFill').style.width = (oltre ? (c.contr / tot) * 100 : (c.contr ? Math.min(100, (tot / c.contr) * 100) : 0)) + '%';
+  $('barOver').style.width = (oltre ? ((tot - c.contr) / tot) * 100 : 0) + '%';
   $('kLav').textContent = fmt(c.lav);
   $('kGiu').textContent = fmt(c.giu);
   const diff = tot - c.contr, k = $('kDiff');
