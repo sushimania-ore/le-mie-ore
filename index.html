@@ -565,7 +565,7 @@ function render() {
   const oggiM = new Date(), conclusoM = Y < oggiM.getFullYear() || (Y === oggiM.getFullYear() && M < oggiM.getMonth() + 1);
   const settContr = sumWeek(o1) + (c.due ? sumWeek(o2) : 0), extra = med && conclusoM ? med.tot - settContr : 0;
   mb.innerHTML = !med ? `<span>📈 Media sett.</span><span class="muted">—</span>`
-    : `<span>📈 Media sett. <span class="muted">(${med.n})</span></span><b>${fmt(med.tot)}${extra > 0 ? ` <span class="pos">${fmt(extra, true)}</span>` : ''}</b>`;
+    : `<span>📈 Media sett. <span class="muted">(${med.n})</span></span><b>${fmt(med.tot)}${extra > 0 ? ` <span class="pos">(${fmt(extra, true)})</span>` : ''}</b>`;
   $('barFill').style.width = (oltre ? (c.contr / tot) * 100 : (c.contr ? Math.min(100, (tot / c.contr) * 100) : 0)) + '%';
   $('barOver').style.width = (oltre ? ((tot - c.contr) / tot) * 100 : 0) + '%';
   $('kLav').textContent = fmt(c.lav);
